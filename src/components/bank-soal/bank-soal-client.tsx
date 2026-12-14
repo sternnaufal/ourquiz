@@ -43,10 +43,10 @@ type SubjectItem = {
 
 const CATEGORIES = ["Semua", "UTBK-SNBT", "Perkuliahan", "Olimpiade"] as const;
 
-export function BankSoalClient() {
+export function BankSoalClient({ initialUserPlan = "free" }: { initialUserPlan?: "free" | "premium" }) {
   const router = useRouter();
   const [subjects, setSubjects] = useState<SubjectItem[]>([]);
-  const [userPlan, setUserPlan] = useState<"free" | "premium">("free");
+  const [userPlan, setUserPlan] = useState<"free" | "premium">(initialUserPlan);
   const [loading, setLoading] = useState(true);
 
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>("Semua");

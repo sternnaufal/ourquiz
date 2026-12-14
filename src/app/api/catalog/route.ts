@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { bankQuestions, db, practiceAnswers, subjects, topics } from "@/lib/db";
+import { canViewQuestion } from "@/lib/membership";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -10,7 +13,7 @@ export async function GET() {
 
     const allSubjects = await db.select().from(subjects);
     const allTopics = await db.select().from(topics);
-    const allQuestions = await db
+    const allQuestionsRaw = await db
       .select({
         id: bankQuestions.id,
         subjectId: bankQuestions.subjectId,
@@ -18,8 +21,16 @@ export async function GET() {
         difficulty: bankQuestions.difficulty,
         isRemedial: bankQuestions.isRemedial,
         isPremium: bankQuestions.isPremium,
+        visibility: bankQuestions.visibility,
+        ownerInstitutionId: bankQuestions.ownerInstitutionId,
       })
       .from(bankQuestions);
+    const viewer = {
+      isStaff: user?.role === "admin",
+      institutionId: user?.institutionId ?? null,
+      exclusiveInstitutionIds: user?.exclusiveInstitutionIds ?? [],
+    };
+    const allQuestions = allQuestionsRaw.filter((q) => canViewQuestion(q, viewer));
 
     const userAnswers = user
       ? await db
@@ -84,7 +95,8 @@ export async function GET() {
     return NextResponse.json({
       success: true,
       data: {
-        userPlan: user?.plan ?? "free",
+        userPlan: user?.plan === "premium" || user?.role === "admin" ? "premium" : "free",
+        premiumSource: user?.premiumSource ?? "none",
         subjects: catalog,
       },
     });

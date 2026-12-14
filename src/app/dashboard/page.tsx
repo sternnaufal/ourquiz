@@ -4,6 +4,8 @@ import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/auth/session";
 
+export const dynamic = "force-dynamic";
+
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) {

@@ -24,12 +24,16 @@ type QuestionRow = {
   difficulty: "mudah" | "sedang" | "hots";
   isRemedial: boolean;
   isPremium: boolean;
+  visibility: Visibility;
   text: string;
   correctOption: string;
   partnerAuthor: string;
 };
 
+type Visibility = "public" | "closed" | "exclusive";
+
 type AdminData = {
+  quota: { tier: "biasa" | "premium" | null; used: number; limit: number | null } | null;
   metrics: {
     totalLearners: number;
     premiumLearners: number;
@@ -42,7 +46,11 @@ type AdminData = {
   questions: QuestionRow[];
 };
 
-export function MitraPortalClient() {
+export function MitraPortalClient({
+  role,
+}: {
+  role: "admin" | "institution_admin";
+}) {
   const [data, setData] = useState<AdminData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -52,6 +60,8 @@ export function MitraPortalClient() {
   const [difficulty, setDifficulty] = useState<"mudah" | "sedang" | "hots">("mudah");
   const [isRemedial, setIsRemedial] = useState(false);
   const [isPremium, setIsPremium] = useState(false);
+  const [visibility, setVisibility] = useState<Visibility>("public");
+  const isInstitution = role === "institution_admin";
   const [text, setText] = useState("");
   const [optionA, setOptionA] = useState("");
   const [optionB, setOptionB] = useState("");
@@ -63,7 +73,6 @@ export function MitraPortalClient() {
   const [partnerAuthor, setPartnerAuthor] = useState("Tim Kurasi Mitra Pendidik OurQuiz");
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch("/api/admin/questions", { cache: "no-store" });
       const json = (await res.json()) as { success?: boolean; data?: AdminData };
@@ -112,7 +121,8 @@ export function MitraPortalClient() {
           topicId,
           difficulty,
           isRemedial,
-          isPremium,
+          isPremium: isInstitution ? false : isPremium,
+          visibility,
           text,
           optionA,
           optionB,
@@ -140,6 +150,21 @@ export function MitraPortalClient() {
       await load();
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleVisibility = async (id: number, next: Visibility) => {
+    const res = await fetch("/api/admin/questions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, visibility: next }),
+    });
+    const json = (await res.json().catch(() => ({}))) as { error?: string };
+    if (res.ok) {
+      toast.success(next === "closed" ? "Soal ditutup dari publik." : "Visibilitas soal diperbarui.");
+      await load();
+    } else {
+      toast.error(json.error || "Gagal mengubah visibilitas.");
     }
   };
 
@@ -176,6 +201,19 @@ export function MitraPortalClient() {
           pertumbuhan bank soal OurQuiz.
         </p>
       </div>
+
+      {data.quota ? (
+        <div className="oq-card flex flex-wrap items-center justify-between gap-2 p-4 text-xs text-slate-300">
+          <span>
+            Kerjasama:{" "}
+            <strong className="text-white">{data.quota.tier === "premium" ? "Premium" : data.quota.tier === "biasa" ? "Biasa" : "Tidak aktif"}</strong>
+          </span>
+          <span>
+            Kuota soal: <strong className="text-white">{data.quota.used}</strong> /{" "}
+            {data.quota.limit === null ? "tanpa batas" : data.quota.limit}
+          </span>
+        </div>
+      ) : null}
 
       {/* Metrics */}
       <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -265,6 +303,23 @@ export function MitraPortalClient() {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-300">
+            {isInstitution ? (
+              <label className="inline-flex items-center gap-2">
+                Visibilitas
+                <select
+                  value={visibility}
+                  onChange={(e) => setVisibility(e.target.value as Visibility)}
+                  className="oq-input w-auto text-xs"
+                >
+                  <option value="public" className="bg-slate-900">Publik</option>
+                  <option value="closed" className="bg-slate-900">Tertutup (Premium)</option>
+                  <option value="exclusive" className="bg-slate-900">Eksklusif via OTP (Premium)</option>
+                </select>
+              </label>
+            ) : null}
+          </div>
+
           <div className="flex flex-wrap gap-4 text-xs text-slate-300">
             <label className="inline-flex items-center gap-2">
               <input
@@ -275,6 +330,7 @@ export function MitraPortalClient() {
               />
               Tandai sebagai Soal Remedial (Konsep Dasar)
             </label>
+            {!isInstitution ? (
             <label className="inline-flex items-center gap-2">
               <input
                 type="checkbox"
@@ -284,6 +340,7 @@ export function MitraPortalClient() {
               />
               Konten Eksklusif Premium
             </label>
+            ) : null}
           </div>
 
           <div>
@@ -400,7 +457,22 @@ export function MitraPortalClient() {
                         Premium
                       </span>
                     ) : null}
+                    {q.visibility !== "public" ? (
+                      <span className="rounded-full bg-rose-400/15 px-2 py-0.5 text-rose-300">
+                        {q.visibility === "closed" ? "Tertutup" : "Eksklusif"}
+                      </span>
+                    ) : null}
                   </div>
+                  <div className="flex items-center gap-2">
+                    {isInstitution ? (
+                      <button
+                        type="button"
+                        onClick={() => void handleVisibility(q.id, q.visibility === "public" ? "closed" : "public")}
+                        className="text-[11px] text-slate-400 transition hover:text-cyan-300"
+                      >
+                        {q.visibility === "public" ? "Tutup" : "Buka"}
+                      </button>
+                    ) : null}
                   <button
                     type="button"
                     onClick={() => void handleDelete(q.id)}
@@ -409,6 +481,7 @@ export function MitraPortalClient() {
                   >
                     <Trash2 size={14} />
                   </button>
+                  </div>
                 </div>
                 <p className="mt-2 text-sm text-slate-100">{q.text}</p>
                 <p className="mt-1.5 text-[11px] text-slate-400">

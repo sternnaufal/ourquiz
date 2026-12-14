@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 
-import { MitraPortalClient } from "@/components/admin/mitra-portal";
+import { AdminConsole } from "@/components/admin/admin-console";
 import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/auth/session";
 
@@ -9,13 +9,13 @@ export default async function AdminPage() {
   if (!user) {
     redirect("/login");
   }
-  if (user.role !== "admin") {
+  if (user.role !== "admin" && !(user.role === "institution_admin" && user.institutionId)) {
     redirect("/dashboard");
   }
 
   return (
     <AppShell user={user}>
-      <MitraPortalClient />
+      <AdminConsole role={user.role === "admin" ? "admin" : "institution_admin"} />
     </AppShell>
   );
 }

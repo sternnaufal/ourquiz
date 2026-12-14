@@ -1,11 +1,13 @@
 import { desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, BookOpen, CheckCircle2, Clock } from "lucide-react";
+import { ArrowRight, BookOpen, CheckCircle2, Clock, Crown } from "lucide-react";
 
 import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/auth/session";
 import { db, practiceSessions, subjects } from "@/lib/db";
+
+export const dynamic = "force-dynamic";
 
 export default async function HistoryPage() {
   const user = await getCurrentUser();
@@ -18,6 +20,7 @@ export default async function HistoryPage() {
       id: practiceSessions.id,
       subjectName: subjects.name,
       category: subjects.category,
+      isPremium: subjects.isPremium,
       mode: practiceSessions.mode,
       initialDifficulty: practiceSessions.initialDifficulty,
       currentDifficulty: practiceSessions.currentDifficulty,
@@ -79,6 +82,11 @@ export default async function HistoryPage() {
                       <span className="rounded-full border border-slate-700 bg-slate-800 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-300">
                         {s.category}
                       </span>
+                      {s.isPremium ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-amber-300">
+                          <Crown size={11} /> Premium
+                        </span>
+                      ) : null}
                       <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                         <Clock size={12} /> {dateLabel}
                       </span>

@@ -90,7 +90,6 @@ export function PracticeArena({ sessionId }: { sessionId: string }) {
   const [elapsedSec, setElapsedSec] = useState(0);
 
   const loadSession = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await fetch(`/api/practice/${sessionId}`, { cache: "no-store" });
       const json = (await res.json()) as {
@@ -118,7 +117,8 @@ export function PracticeArena({ sessionId }: { sessionId: string }) {
   }, [sessionId]);
 
   useEffect(() => {
-    void loadSession();
+    const timer = setTimeout(() => void loadSession(), 0);
+    return () => clearTimeout(timer);
   }, [loadSession]);
 
   // Per-question timer (pauses while viewing feedback or when session completed)

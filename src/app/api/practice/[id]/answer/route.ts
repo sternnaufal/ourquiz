@@ -5,7 +5,8 @@ import { z } from "zod";
 import { getCurrentUser } from "@/lib/auth/session";
 import { bankQuestions, db, practiceAnswers, practiceSessions } from "@/lib/db";
 import { evaluateAdaptiveStep, type AdaptiveState } from "@/lib/ourquiz/adaptive";
-import { pickNextAdaptiveQuestion } from "@/lib/ourquiz/session-engine";
+import { canViewQuestion } from "@/lib/membership";
+import { pickNextAdaptiveQuestion, viewerFromUser } from "@/lib/ourquiz/session-engine";
 
 const answerSchema = z.object({
   questionId: z.number().int().positive(),
@@ -51,7 +52,7 @@ export async function POST(
       .where(eq(bankQuestions.id, parsed.data.questionId))
       .limit(1);
 
-    if (!question) {
+    if (!question || !canViewQuestion(question, viewerFromUser(user))) {
       return NextResponse.json({ success: false, error: "Soal tidak ditemukan." }, { status: 404 });
     }
 
@@ -124,6 +125,7 @@ export async function POST(
           inRemedialMode: nextState.inRemedialMode,
           remedialTopicId: nextState.remedialTopicId,
           allowPremium: user.plan === "premium" || user.role === "admin",
+          viewer: viewerFromUser(user),
         });
 
     return NextResponse.json({

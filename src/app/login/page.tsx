@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Loader2, ShieldCheck, Sparkles } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { OurQuizBrand } from "@/components/brand/ourquiz-brand";
@@ -14,6 +14,18 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
+
+  useEffect(() => {
+    void fetch("/api/auth/setup-admin", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((json: { success?: boolean; data?: { needsSetup?: boolean } }) => {
+        if (json.success && json.data?.needsSetup) {
+          setNeedsAdminSetup(true);
+        }
+      })
+      .catch(() => undefined);
+  }, []);
 
   const performLogin = async (loginEmail: string, loginPassword: string) => {
     setLoading(true);
@@ -27,14 +39,14 @@ export default function LoginPage() {
       const json = (await res.json().catch(() => ({}))) as {
         success?: boolean;
         error?: string;
-        data?: { role: "student" | "admin"; name: string };
+        data?: { role: "student" | "admin" | "institution_admin"; name: string };
       };
       if (!res.ok || !json.success || !json.data) {
         setError(json.error || "Email atau kata sandi tidak sesuai.");
         return;
       }
       toast.success(`Selamat datang kembali, ${json.data.name}!`);
-      router.push(json.data.role === "admin" ? "/admin" : "/dashboard");
+      router.push(json.data.role === "admin" || json.data.role === "institution_admin" ? "/admin" : "/dashboard");
       router.refresh();
     } catch {
       setError("Gagal terhubung ke server OurQuiz.");
@@ -150,6 +162,15 @@ export default function LoginPage() {
             Daftar gratis di sini
           </Link>
         </p>
+
+        {needsAdminSetup ? (
+          <div className="mt-4 rounded-xl border border-teal-400/30 bg-teal-400/10 p-3 text-center text-xs text-teal-200">
+            Belum ada akun Admin OurQuiz.{" "}
+            <Link href="/setup-admin" className="font-semibold text-white underline">
+              Buat Admin Pertama
+            </Link>
+          </div>
+        ) : null}
       </div>
     </main>
   );

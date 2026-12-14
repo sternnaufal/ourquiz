@@ -3,6 +3,7 @@ import { jwtVerify, SignJWT } from "jose";
 import { cookies } from "next/headers";
 
 import { db, users } from "@/lib/db";
+import { resolveMembership, type PremiumSource, type Tier } from "@/lib/membership";
 import { getAuthSecret } from "./shared";
 
 export const SESSION_COOKIE_NAME = "ourquiz_session";
@@ -11,13 +12,22 @@ export type SessionUser = {
   id: number;
   name: string;
   email: string;
-  role: "student" | "admin";
+  role: UserRole;
+  /** Diturunkan dari membership (institusi/personal), bukan kolom users.plan. */
   plan: "free" | "premium";
+  premiumSource: PremiumSource;
+  premiumExpiresAt: string | null;
+  institutionId: number | null;
+  institutionName: string | null;
+  institutionTier: Tier | null;
+  exclusiveInstitutionIds: number[];
   targetExam: string;
   streakDays: number;
 };
 
-export async function createSessionToken(user: { id: number; email: string; role: "student" | "admin" }) {
+type UserRole = "student" | "admin" | "institution_admin";
+
+export async function createSessionToken(user: { id: number; email: string; role: UserRole }) {
   return new SignJWT({
     sub: String(user.id),
     email: user.email,
@@ -67,7 +77,8 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
         name: users.name,
         email: users.email,
         role: users.role,
-        plan: users.plan,
+        institutionId: users.institutionId,
+        premiumUntil: users.premiumUntil,
         targetExam: users.targetExam,
         streakDays: users.streakDays,
       })
@@ -75,7 +86,20 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
       .where(eq(users.id, userId))
       .limit(1);
 
-    return user ?? null;
+    if (!user) return null;
+
+    const membership = await resolveMembership(user);
+    const { premiumUntil, ...rest } = user;
+    void premiumUntil;
+    return {
+      ...rest,
+      plan: membership.isPremium || user.role === "admin" ? "premium" : "free",
+      premiumSource: membership.source,
+      premiumExpiresAt: membership.premiumExpiresAt,
+      institutionName: membership.institutionName,
+      institutionTier: membership.institutionTier,
+      exclusiveInstitutionIds: membership.exclusiveInstitutionIds,
+    };
   } catch {
     return null;
   }

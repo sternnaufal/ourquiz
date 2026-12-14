@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { evaluateAdaptiveStep, type AdaptiveState } from "../src/lib/ourquiz/adaptive";
 import { buildProactiveNotifications, computeTopicMastery } from "../src/lib/ourquiz/analytics";
+import { selectQuestionFromPool, type NextQuestionPayload } from "../src/lib/ourquiz/session-engine";
 
 function makeBaseState(overrides: Partial<AdaptiveState> = {}): AdaptiveState {
   return {
@@ -220,4 +221,42 @@ test("Proactive Overview Report menghasilkan diagnosis mikro dan CTA latihan", (
   assert.ok(notifications.length >= 1);
   assert.match(notifications[0].message, /Aljabar/i);
   assert.match(notifications[0].message, /Geometri/i);
+});
+
+test("selectQuestionFromPool tidak mengulang soal berturut-turut dan merotasi soal paling jarang muncul", () => {
+  const makeQ = (id: number, difficulty: "mudah" | "sedang" | "hots"): NextQuestionPayload => ({
+    id,
+    topicId: 1,
+    topicName: "Silogisme",
+    difficulty,
+    isRemedial: false,
+    isPremium: true,
+    text: `Soal ${id}`,
+    optionA: "A",
+    optionB: "B",
+    optionC: "C",
+    optionD: "D",
+    partnerAuthor: "Mitra",
+  });
+
+  const eligible = [makeQ(1, "mudah"), makeQ(2, "sedang"), makeQ(3, "hots")];
+  const seen: number[] = [];
+
+  for (let i = 0; i < 6; i++) {
+    const picked = selectQuestionFromPool(eligible, seen, {
+      currentDifficulty: "hots",
+      inRemedialMode: false,
+      remedialTopicId: null,
+    });
+    assert.ok(picked);
+    if (seen.length > 0) {
+      assert.notEqual(picked.id, seen[seen.length - 1], "Tidak boleh mengulang soal yang persis sebelumnya");
+    }
+    seen.push(picked.id);
+  }
+
+  // Dalam 6 putaran untuk 3 soal, setiap soal harus muncul tepat 2 kali
+  assert.equal(seen.filter((id) => id === 1).length, 2);
+  assert.equal(seen.filter((id) => id === 2).length, 2);
+  assert.equal(seen.filter((id) => id === 3).length, 2);
 });

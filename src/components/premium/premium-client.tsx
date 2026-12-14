@@ -13,35 +13,54 @@ import {
 import { useState } from "react";
 import { toast } from "sonner";
 
-export function PremiumClient({ currentPlan }: { currentPlan: "free" | "premium" }) {
-  const router = useRouter();
-  const [plan, setPlan] = useState<"free" | "premium">(currentPlan);
-  const [saving, setSaving] = useState(false);
+type MembershipInfo = {
+  plan: "free" | "premium";
+  source: "institution" | "personal" | "none";
+  institutionName: string | null;
+  expiresAt: string | null;
+};
 
-  const switchPlan = async (target: "free" | "premium") => {
+export function PremiumClient({ membership }: { membership: MembershipInfo }) {
+  const router = useRouter();
+  const plan = membership.plan;
+  const [saving, setSaving] = useState(false);
+  const [code, setCode] = useState("");
+
+  const redeem = async () => {
+    if (!code.trim()) return;
     setSaving(true);
     try {
-      const res = await fetch("/api/membership/upgrade", {
+      const res = await fetch("/api/membership/redeem", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ plan: target }),
+        body: JSON.stringify({ code }),
       });
-      const json = (await res.json()) as { success?: boolean; error?: string };
+      const json = (await res.json()) as { success?: boolean; error?: string; data?: { message: string } };
       if (!res.ok || !json.success) {
-        toast.error(json.error || "Gagal mengubah paket.");
+        toast.error(json.error || "Kode OTP tidak valid.");
         return;
       }
-      setPlan(target);
-      toast.success(
-        target === "premium"
-          ? "Selamat! Paket Premium Demo aktif. Semua bank soal eksklusif kini terbuka."
-          : "Berhasil beralih kembali ke paket Gratis.",
-      );
+      toast.success(json.data?.message ?? "Kode OTP berhasil digunakan.");
+      setCode("");
       router.refresh();
     } finally {
       setSaving(false);
     }
   };
+
+  const statusText =
+    plan === "premium"
+      ? membership.source === "institution"
+        ? `Premium otomatis dari ${membership.institutionName ?? "institusi"}${
+            membership.expiresAt ? ` (sampai ${membership.expiresAt.slice(0, 10)})` : ""
+          }`
+        : membership.source === "personal"
+          ? `Premium personal${membership.expiresAt ? ` sampai ${membership.expiresAt.slice(0, 10)}` : ""}`
+          : "Akses Premium Penuh (Admin)"
+      : membership.institutionName
+        ? `Paket Biasa (anggota ${membership.institutionName})`
+        : "Paket Biasa";
+
 
   return (
     <div className="space-y-8 fade-in">
@@ -82,14 +101,9 @@ export function PremiumClient({ currentPlan }: { currentPlan: "free" | "premium"
             </ul>
           </div>
 
-          <button
-            type="button"
-            disabled={saving || plan === "free"}
-            onClick={() => void switchPlan("free")}
-            className="oq-btn-secondary mt-8 w-full text-xs"
-          >
-            {plan === "free" ? "Paket Aktif Saat Ini" : "Kembali ke Gratis"}
-          </button>
+          <p className="mt-4 rounded-lg bg-white/5 px-3 py-2 text-center text-xs text-slate-400">
+            {plan === "free" ? "Paket Aktif Saat Ini" : "Paket dasar"}
+          </p>
         </article>
 
         {/* Premium */}
@@ -126,22 +140,36 @@ export function PremiumClient({ currentPlan }: { currentPlan: "free" | "premium"
             </ul>
           </div>
 
-          <button
-            type="button"
-            disabled={saving || plan === "premium"}
-            onClick={() => void switchPlan("premium")}
-            className="oq-btn-primary mt-8 w-full text-xs"
-          >
-            {saving ? (
-              <>
-                <Loader2 size={14} className="animate-spin" /> Memproses...
-              </>
-            ) : plan === "premium" ? (
-              "Premium Sudah Aktif"
-            ) : (
-              "Aktifkan Uji Coba Premium (Demo)"
-            )}
-          </button>
+          <div className="mt-8 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-xs text-cyan-200">{statusText}</p>
+              {plan === "premium" ? (
+                <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-400/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                  <CheckCircle2 size={12} /> Premium Aktif
+                </span>
+              ) : null}
+            </div>
+            <input
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              placeholder="Masukkan kode OTP"
+              className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm uppercase text-white"
+            />
+            <button
+              type="button"
+              disabled={saving || !code.trim()}
+              onClick={() => void redeem()}
+              className="oq-btn-primary w-full text-xs"
+            >
+              {saving ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" /> Memproses...
+                </>
+              ) : (
+                "Gunakan Kode OTP"
+              )}
+            </button>
+          </div>
         </article>
 
         {/* B2B Institution */}

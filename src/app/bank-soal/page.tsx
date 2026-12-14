@@ -4,6 +4,8 @@ import { BankSoalClient } from "@/components/bank-soal/bank-soal-client";
 import { AppShell } from "@/components/layout/app-shell";
 import { getCurrentUser } from "@/lib/auth/session";
 
+export const dynamic = "force-dynamic";
+
 export default async function BankSoalPage() {
   const user = await getCurrentUser();
   if (!user) {
@@ -12,7 +14,7 @@ export default async function BankSoalPage() {
 
   return (
     <AppShell user={user}>
-      <BankSoalClient />
+      <BankSoalClient initialUserPlan={user.plan} />
     </AppShell>
   );
 }

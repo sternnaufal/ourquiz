@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth/session";
 import { bankQuestions, db, practiceAnswers, practiceSessions, subjects, topics } from "@/lib/db";
-import { pickNextAdaptiveQuestion } from "@/lib/ourquiz/session-engine";
+import { pickNextAdaptiveQuestion, viewerFromUser } from "@/lib/ourquiz/session-engine";
 
 export async function GET(
   _request: Request,
@@ -73,6 +73,7 @@ export async function GET(
             inRemedialMode: session.inRemedialMode,
             remedialTopicId: session.remedialTopicId,
             allowPremium: user.plan === "premium" || user.role === "admin",
+            viewer: viewerFromUser(user),
           })
         : null;
 

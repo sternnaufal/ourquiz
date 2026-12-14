@@ -1,4 +1,4 @@
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { getCurrentUser } from "@/lib/auth/session";
@@ -8,6 +8,8 @@ import {
   computeTopicMastery,
   type AnswerMetricRow,
 } from "@/lib/ourquiz/analytics";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -50,11 +52,18 @@ export async function GET() {
     const topicMastery = computeTopicMastery(metricRows);
     const proactiveNotifications = buildProactiveNotifications(topicMastery, firstSubject?.id);
 
+    const [sessionCountRow] = await db
+      .select({ total: sql<number>`count(*)` })
+      .from(practiceSessions)
+      .where(eq(practiceSessions.userId, user.id));
+    const totalSessionsCount = Number(sessionCountRow?.total ?? 0);
+
     const recentSessions = await db
       .select({
         id: practiceSessions.id,
         subjectId: practiceSessions.subjectId,
         subjectName: subjects.name,
+        isPremium: subjects.isPremium,
         topicId: practiceSessions.topicId,
         mode: practiceSessions.mode,
         initialDifficulty: practiceSessions.initialDifficulty,
@@ -91,7 +100,7 @@ export async function GET() {
           overallAccuracy,
           avgTimeSec,
           streakDays: user.streakDays,
-          sessionsCount: recentSessions.length,
+          sessionsCount: totalSessionsCount,
           remedialCompletedCount,
         },
         proactiveNotifications,

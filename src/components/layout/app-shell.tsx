@@ -45,7 +45,7 @@ export function AppShell({
   };
 
   const links =
-    user.role === "admin"
+    user.role === "admin" || user.role === "institution_admin"
       ? [...NAV_ITEMS, { href: "/admin", label: "Portal Mitra", icon: ShieldCheck }]
       : NAV_ITEMS;
 
