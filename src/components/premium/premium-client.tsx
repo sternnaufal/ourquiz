@@ -157,6 +157,13 @@ export function PremiumClient({ membership }: { membership: MembershipInfo }) {
             />
             <button
               type="button"
+              onClick={() => setCode("OQ-DEMO-PREM1")}
+              className="text-[11px] text-slate-400 hover:text-cyan-300"
+            >
+              Demo OTP: <span className="font-mono font-semibold text-cyan-300">OQ-DEMO-PREM1</span> (klik untuk isi)
+            </button>
+            <button
+              type="button"
               disabled={saving || !code.trim()}
               onClick={() => void redeem()}
               className="oq-btn-primary w-full text-xs"

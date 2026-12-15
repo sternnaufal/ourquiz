@@ -6,12 +6,14 @@ import { eq } from "drizzle-orm";
 import {
   bankQuestions,
   db,
+  otpCodes,
   practiceAnswers,
   practiceSessions,
   subjects,
   topics,
   users,
 } from "../src/lib/db";
+import { hashOtp } from "../src/lib/otp";
 
 type SeedQuestion = {
   topicSlug: string;
@@ -1029,9 +1031,28 @@ async function main() {
     }
   }
 
+  // 4. Seed Demo OTP Code so presentation/demo users can immediately activate Premium
+  const demoOtpCode = "OQ-DEMO-PREM1";
+  const [adminUser] = await db.select({ id: users.id }).from(users).where(eq(users.email, adminEmail)).limit(1);
+  await db
+    .insert(otpCodes)
+    .values({
+      codeHash: hashOtp(demoOtpCode),
+      codeHint: demoOtpCode.slice(-4),
+      type: "premium_personal",
+      institutionId: null,
+      durationDays: 30,
+      maxUses: 1000,
+      expiresAt: null,
+      revoked: false,
+      createdBy: adminUser?.id ?? null,
+    })
+    .onConflictDoNothing();
+
   console.log("Seed OurQuiz Platform Bank Soal Adaptif selesai!");
   console.log("Akun Demo Pelajar : nadia@ourquiz.id / ourquiz123");
   console.log("Akun Mitra/Admin  : admin@ourquiz.id / ourquiz123");
+  console.log(`Kode OTP Demo     : ${demoOtpCode} (Premium Personal 30 hari)`);
 }
 
 main().catch((err) => {
