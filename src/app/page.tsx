@@ -66,8 +66,11 @@ export default async function HomePage() {
           <OurQuizBrand href="/" />
           <div className="flex items-center gap-2.5 sm:gap-3">
             {user ? (
-              <Link href="/dashboard" className="oq-btn-primary text-sm">
-                Buka Dashboard
+              <Link
+                href={user.role === "admin" || user.role === "institution_admin" ? "/admin" : "/dashboard"}
+                className="oq-btn-primary text-sm"
+              >
+                {user.role === "admin" || user.role === "institution_admin" ? "Buka Portal Mitra" : "Buka Dashboard"}
                 <ArrowRight size={15} />
               </Link>
             ) : (

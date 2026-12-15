@@ -11,6 +11,9 @@ export default async function DashboardPage() {
   if (!user) {
     redirect("/login");
   }
+  if (user.role === "admin" || user.role === "institution_admin") {
+    redirect("/admin");
+  }
 
   return (
     <AppShell user={user}>

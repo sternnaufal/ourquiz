@@ -19,11 +19,15 @@ import { toast } from "sonner";
 import { OurQuizBrand } from "@/components/brand/ourquiz-brand";
 import type { SessionUser } from "@/lib/auth/session";
 
-const NAV_ITEMS = [
+const STUDENT_NAV_ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/bank-soal", label: "Bank Soal", icon: BookOpen },
   { href: "/history", label: "Riwayat", icon: History },
   { href: "/premium", label: "Premium", icon: Crown },
+];
+
+const MITRA_NAV_ITEMS = [
+  { href: "/admin", label: "Portal Mitra", icon: ShieldCheck },
 ];
 
 export function AppShell({
@@ -44,16 +48,25 @@ export function AppShell({
     router.refresh();
   };
 
-  const links =
-    user.role === "admin" || user.role === "institution_admin"
-      ? [...NAV_ITEMS, { href: "/admin", label: "Portal Mitra", icon: ShieldCheck }]
-      : NAV_ITEMS;
+  const isMitra = user.role === "admin" || user.role === "institution_admin";
+  const links = isMitra ? MITRA_NAV_ITEMS : STUDENT_NAV_ITEMS;
+  const homeHref = isMitra ? "/admin" : "/dashboard";
+  const roleLabel =
+    user.role === "admin"
+      ? "Admin OurQuiz"
+      : user.role === "institution_admin"
+        ? user.institutionName
+          ? `Admin ${user.institutionName}`
+          : "Admin Mitra"
+        : user.plan === "premium"
+          ? "Premium"
+          : "Gratis";
 
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070b14]/85 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <OurQuizBrand compact href="/dashboard" />
+          <OurQuizBrand compact href={homeHref} />
 
           {/* Desktop Navigation */}
           <nav className="hidden items-center gap-1 md:flex">
@@ -79,10 +92,12 @@ export function AppShell({
 
           {/* Right Profile & Actions */}
           <div className="hidden items-center gap-3 md:flex">
-            <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
-              <Flame size={14} />
-              {user.streakDays} hari
-            </div>
+            {!isMitra ? (
+              <div className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-xs font-semibold text-amber-300">
+                <Flame size={14} />
+                {user.streakDays} hari
+              </div>
+            ) : null}
             <div className="flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-900/70 px-3 py-1.5">
               <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-400 to-teal-500 text-xs font-bold text-slate-950">
                 {user.name.slice(0, 1).toUpperCase()}
@@ -90,7 +105,7 @@ export function AppShell({
               <div className="leading-tight">
                 <p className="text-xs font-semibold text-slate-100">{user.name}</p>
                 <p className="text-[10px] uppercase tracking-wider text-cyan-400">
-                  {user.plan === "premium" ? "Premium" : "Gratis"}
+                  {roleLabel}
                 </p>
               </div>
             </div>
@@ -122,7 +137,9 @@ export function AppShell({
               <div>
                 <p className="text-sm font-semibold text-slate-100">{user.name}</p>
                 <p className="text-xs text-slate-400">
-                  {user.plan === "premium" ? "Anggota Premium" : "Akun Gratis"} · Streak {user.streakDays} hari
+                  {isMitra
+                    ? roleLabel
+                    : `${user.plan === "premium" ? "Anggota Premium" : "Akun Gratis"} · Streak ${user.streakDays} hari`}
                 </p>
               </div>
               <button

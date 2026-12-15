@@ -14,6 +14,9 @@ export default async function HistoryPage() {
   if (!user) {
     redirect("/login");
   }
+  if (user.role === "admin" || user.role === "institution_admin") {
+    redirect("/admin");
+  }
 
   const sessions = await db
     .select({
